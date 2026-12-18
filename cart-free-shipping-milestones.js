@@ -4,7 +4,7 @@
 
   var CART_PATHS = ['/cart', '/ar/cart', '/en/cart'];
   var THRESHOLD_SHIPPING = 299;
-  var THRESHOLD_GIFT = 450;
+  var THRESHOLD_GIFT = 399;
   var CURRENCY = 'ر.س';
   var COLOR = '#059b54';
   var RECS_URL = 'https://hamtaro.sa/ar/category/DYEAZy?filters%5Bcategory_id%5D=484303284&sort=topRated';
@@ -152,7 +152,7 @@
   }
 
   // Free-shipping phase (299) is frozen — approved plan for this round only
-  // activates the gift phase (450). Do not reintroduce phase1 logic without
+  // activates the gift phase (399). Do not reintroduce phase1 logic without
   // an explicit go-ahead; THRESHOLD_SHIPPING is kept only for that future switch.
   function updateWidget(total) {
     var phase1 = document.getElementById('cfm-phase1');
