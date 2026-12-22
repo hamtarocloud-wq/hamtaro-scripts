@@ -1,5 +1,5 @@
 /*!
- * Hamtaro float buttons - mobile v2.0.0
+ * Hamtaro float buttons - mobile v2.1.0
  * Replaces the inline "float-cluster-mobile v1.2.0" snippet in Reparo.
  *
  * What changes vs v1.2.0 (Heba approved option A, 19/12/2026):
@@ -14,13 +14,17 @@
  *    WhatsApp button is shown again (it was hidden by refinement CSS).
  * 4. No endless shake animation and no setInterval. Position updates only on
  *    scroll / resize / sticky bar size change.
- * Rollback: put the old inline v1.2.0 snippet back in Reparo.
+ * v2.1.0 (Heba approved 22/12/2026): on /cart the pill sat on top of the
+ *    "إتمام الطلب" button. The fixed cart summary (salla-cart-summary-card)
+ *    now counts like the product sticky bar, so the pill sits just above it.
+ *    If the summary is opened to more than half the screen, the pill hides.
+ * Rollback: v2.0.0 (same file at the previous commit) or the inline v1.2.0.
  */
 (function () {
   'use strict';
   if (window.__peFcMobile) return;
   window.__peFcMobile = true;
-  window.__hmFloatVersion = '2.0.0';
+  window.__hmFloatVersion = '2.1.0';
 
   var MQ = '(max-width: 767px)';
   var mq = window.matchMedia(MQ);
@@ -83,13 +87,18 @@
     return a ? a.getAttribute('href') : '';
   }
 
+  var BARS = '.sticky-product-bar, salla-cart-summary-card';
+  var tallBar = false;
+
   function stickyHeight() {
     var h = 0;
-    var bars = document.querySelectorAll('.sticky-product-bar');
+    tallBar = false;
+    var bars = document.querySelectorAll(BARS);
     for (var i = 0; i < bars.length; i++) {
       var r = bars[i].getBoundingClientRect();
-      if (r.height > 0 && r.height < window.innerHeight * 0.5 && r.top < window.innerHeight && r.bottom >= window.innerHeight - 4) {
-        h = Math.max(h, window.innerHeight - r.top);
+      if (r.height > 0 && r.top < window.innerHeight && r.bottom >= window.innerHeight - 4) {
+        if (r.height < window.innerHeight * 0.5) h = Math.max(h, window.innerHeight - r.top);
+        else tallBar = true;
       }
     }
     return h;
@@ -119,7 +128,7 @@
     if (pill) {
       var href = waHref();
       if (href && pill.getAttribute('href') !== href) pill.setAttribute('href', href);
-      pill.classList.toggle('hm-ready', !!href);
+      pill.classList.toggle('hm-ready', !!href && !tallBar);
       pill.style.bottom = pillBottom + 'px';
     }
     if (cluster) {
@@ -208,8 +217,8 @@
       var watched = false;
       var watchBar = function () {
         if (watched) return;
-        var bar = document.querySelector('.sticky-product-bar');
-        if (bar) { ro.observe(bar); watched = true; }
+        var bars = document.querySelectorAll(BARS);
+        for (var i = 0; i < bars.length; i++) { ro.observe(bars[i]); watched = true; }
       };
       watchBar();
       window.addEventListener('load', function () { watchBar(); schedule(); });
