@@ -1,5 +1,5 @@
 /*!
- * Hamtaro float buttons - mobile v2.1.0
+ * Hamtaro float buttons - mobile v2.1.1
  * Replaces the inline "float-cluster-mobile v1.2.0" snippet in Reparo.
  *
  * What changes vs v1.2.0 (Heba approved option A, 19/12/2026):
@@ -14,6 +14,9 @@
  *    WhatsApp button is shown again (it was hidden by refinement CSS).
  * 4. No endless shake animation and no setInterval. Position updates only on
  *    scroll / resize / sticky bar size change.
+ * v2.1.1 (Heba 23/12/2026 «صلّحه»): when the cart summary is opened with the
+ *   ^ arrow, its details grow upward outside its box; the pill now sits above
+ *   the highest visible part, and re-checks after taps.
  * v2.1.0 (Heba approved 22/12/2026): on /cart the pill sat on top of the
  *    "إتمام الطلب" button. The fixed cart summary (salla-cart-summary-card)
  *    now counts like the product sticky bar, so the pill sits just above it.
@@ -24,7 +27,7 @@
   'use strict';
   if (window.__peFcMobile) return;
   window.__peFcMobile = true;
-  window.__hmFloatVersion = '2.1.0';
+  window.__hmFloatVersion = '2.1.1';
 
   var MQ = '(max-width: 767px)';
   var mq = window.matchMedia(MQ);
@@ -90,6 +93,21 @@
   var BARS = '.sticky-product-bar, salla-cart-summary-card';
   var tallBar = false;
 
+  // the cart summary opens upward past its own box (^ arrow): use the highest
+  // visible part of it, so the pill sits above the opened details too
+  function visibleTop(el, top) {
+    if (el.tagName !== 'SALLA-CART-SUMMARY-CARD') return top;
+    var d = el.querySelectorAll('*');
+    for (var i = 0; i < d.length; i++) {
+      var r = d[i].getBoundingClientRect();
+      if (r.height < 1 || r.width < 1 || r.top >= top || r.top < 0) continue;
+      var cs = window.getComputedStyle(d[i]);
+      if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      top = r.top;
+    }
+    return top;
+  }
+
   function stickyHeight() {
     var h = 0;
     tallBar = false;
@@ -97,7 +115,8 @@
     for (var i = 0; i < bars.length; i++) {
       var r = bars[i].getBoundingClientRect();
       if (r.height > 0 && r.top < window.innerHeight && r.bottom >= window.innerHeight - 4) {
-        if (r.height < window.innerHeight * 0.5) h = Math.max(h, window.innerHeight - r.top);
+        var top = visibleTop(bars[i], r.top);
+        if (window.innerHeight - top < window.innerHeight * 0.5) h = Math.max(h, window.innerHeight - top);
         else tallBar = true;
       }
     }
@@ -210,6 +229,10 @@
       setTimeout(function () { obs.disconnect(); }, 30000);
     }
     window.addEventListener('scroll', schedule, { passive: true });
+    // opening/closing the cart summary does not resize its box: re-place after taps
+    document.addEventListener('click', function () {
+      [50, 350, 800].forEach(function (t) { setTimeout(schedule, t); });
+    }, true);
     window.addEventListener('resize', schedule);
     if (mq.addEventListener) mq.addEventListener('change', schedule);
     if (window.ResizeObserver) {
