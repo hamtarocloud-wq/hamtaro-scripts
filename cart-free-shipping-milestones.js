@@ -1,4 +1,4 @@
-/* cart-free-shipping-milestones.js - hamtaro.sa cart milestones | v1.1.0 */
+/* cart-free-shipping-milestones.js - hamtaro.sa cart milestones | v1.2.2 */
 (function () {
   'use strict';
 
@@ -206,9 +206,25 @@
     return isNaN(total) ? 0 : total;
   }
 
+  // v1.2.2: one request at a time, and at most one every MIN_GAP_MS.
+  // salla.cart.details() re-renders cart components; the old page-wide
+  // MutationObserver saw those removals and called refresh() again, which
+  // looped at ~10 requests/second (Samer, 29/12/2026).
+  var MIN_GAP_MS = 2500;
+  var inFlight = false;
+  var lastDone = 0;
+  var pending = null;
+
   function refresh() {
     var sdk = window.salla || window.Salla;
     if (!sdk || !sdk.cart) return;
+    if (inFlight) return;
+
+    var wait = MIN_GAP_MS - (Date.now() - lastDone);
+    if (wait > 0) {
+      if (!pending) pending = setTimeout(function () { pending = null; refresh(); }, wait);
+      return;
+    }
 
     try {
       var request = typeof sdk.cart.details === 'function'
@@ -218,11 +234,18 @@
           : null;
 
       if (request && typeof request.then === 'function') {
+        inFlight = true;
         request.then(function (response) {
           updateWidget(extractTotal(response));
-        }).catch(function () {});
+        }).catch(function () {}).then(function () {
+          inFlight = false;
+          lastDone = Date.now();
+        });
       }
-    } catch (error) {}
+    } catch (error) {
+      inFlight = false;
+      lastDone = Date.now();
+    }
   }
 
   function buildWidget() {
@@ -309,16 +332,9 @@
       } catch (error) {}
     }
 
-    if ('MutationObserver' in window && document.body) {
-      new MutationObserver(function (mutations) {
-        for (var index = 0; index < mutations.length; index += 1) {
-          if (mutations[index].removedNodes.length) {
-            setTimeout(refresh, 400);
-            return;
-          }
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-    }
+    // v1.2.2: the page-wide MutationObserver that called refresh() on any
+    // removed node was removed (it caused the request loop). Item removal and
+    // quantity changes already reach us through salla.cart.event.onUpdated.
   }
 
   if (document.readyState === 'loading') {
